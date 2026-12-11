@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>उधार खाता</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#f4f4f4}
+header{background:#1b5e20;color:#fff;padding:14px;font-size:20px}
+.box{background:#fff;margin:10px;padding:12px;border-radius:8px}
+input,button{font-size:18px;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+button{background:#1b5e20;color:#fff;border:0;border-radius:6px}
+.mic{background:#c62828}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}
+.red{color:#c62828}.green{color:#1b5e20}
+#say{color:#555;min-height:22px}
+</style>
+</head>
+<body>
+<header>उधार खाता</header>
+<div class="box">
+<button class="mic" onclick="listen()">🎤 बोलकर लिखें</button>
+<div id="say"></div>
+<div id="ask" style="display:none">
+<div id="asktext"></div>
+<button onclick="yes()">हाँ, लिख दो</button>
+<button onclick="no()" style="background:#777">नहीं</button>
+</div>
+</div>
+<div class="box">
+<input id="n" placeholder="ग्राहक का नाम">
+<input id="a" type="number" placeholder="रकम">
+<button onclick="add('udhaar')">उधार लिखें</button>
+<button onclick="add('jama')" style="background:#0d47a1">जमा लिखें</button>
+</div>
+<div class="box"><b>कुल बाकी: ₹<span id="tot">0</span></b></div>
+<div class="box" id="list"></div>
+<script>
+var D=JSON.parse(localStorage.getItem('udhaar')||'{}');
+var pending=null;
+function save(){localStorage.setItem('udhaar',JSON.stringify(D));show();}
+function add(t,n,a){
+ n=(n||document.getElementById('n').value).trim();
+ a=Number(a||document.getElementById('a').value);
+ if(!n||!a){alert('नाम और रकम भरें');return;}
+ D[n]=(D[n]||0)+(t=='udhaar'?a:-a);
+ save();
+ document.getElementById('n').value='';
+ document.getElementById('a').value='';
+}
+function show(){
+ var h='',tot=0;
+ for(var k in D){
+  tot+=D[k];
+  h+='<div class="row"><span>'+k+'</span><span class="'+(D[k]>0?'red':'green')+'">₹'+D[k]+'</span></div>';
+ }
+ document.getElementById('list').innerHTML=h||'अभी कोई खाता नहीं है';
+ document.getElementById('tot').innerText=tot;
+}
+function speak(s){
+ var u=new SpeechSynthesisUtterance(s);u.lang='hi-IN';
+ speechSynthesis.speak(u);
+}
+function listen(){
+ var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){alert('इस ब्राउज़र में बोलकर लिखना नहीं चलता, Chrome इस्तेमाल करें');return;}
+ var r=new R();r.lang='hi-IN';
+ document.getElementById('say').innerText='सुन रहा हूँ...';
+ r.onresult=function(e){
+  var s=e.results[0][0].transcript;
+  document.getElementById('say').innerText='आपने कहा: '+s;
+  parse(s);
+ };
+ r.onerror=function(){document.getElementById('say').innerText='सुन नहीं पाया, फिर कोशिश करें';};
+ r.start();
+}
+function parse(s){
+ var m=s.match(/[0-9]+/);
+ if(!m){speak('रकम समझ नहीं आई');return;}
+ var amt=Number(m[0]);
+ var jama=/जमा|वापस|मिले|मिला|दिए|दिये|चुकाए/.test(s);
+ var name=s.replace(m[0],' ').replace(/रुपये|रुपया|रुपए|उधार|जमा|वापस|मिले|मिला|दिए|दिये|चुकाए|का|के|की|को|लिखो|लिख|दो|है|ने/g,' ').trim();
+ if(!name){speak('नाम समझ नहीं आया');return;}
+ pending={t:jama?'jama':'udhaar',n:name,a:amt};
+ var txt=name+' के खाते में '+amt+' रुपये '+(jama?'जमा':'उधार')+' लिख दूँ?';
+ document.getElementById('asktext').innerText=txt;
+ document.getElementById('ask').style.display='block';
+ speak(txt);
+}
+function yes(){
+ if(pending){
+  add(pending.t,pending.n,pending.a);
+  speak(pending.n+' के खाते में '+pending.a+' रुपये लिख दिए');
+  pending=null;
+ }
+ document.getElementById('ask').style.display='none';
+}
+function no(){
+ pending=null;
+ document.getElementById('ask').style.display='none';
+ speak('ठीक है, नहीं लिखा');
+}
+show();
+</script>
+</body>
+</html>
